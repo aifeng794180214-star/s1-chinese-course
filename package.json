@@ -11,7 +11,8 @@
     "test": "vitest run",
     "manifest": "vite-node scripts/build-manifest.ts",
     "validate": "vitest run src/data/content.test.ts src/lib/narration.test.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "export:pdf": "vite-node scripts/export-pdf.ts"
   },
   "dependencies": {
     "react": "^18.3.1",

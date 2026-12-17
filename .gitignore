@@ -11,3 +11,6 @@ public/audio/*.mp3
 audio/gen-audio-failures.log
 __pycache__/
 *.pyc
+export/
+fonts/*.otf
+fonts/*.ttf
