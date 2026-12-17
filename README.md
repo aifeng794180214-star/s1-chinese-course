@@ -23,6 +23,14 @@ npm run preview
 
 `dist` 可以用任何靜態網頁伺服器打開。這個儲存庫不會自動部署到公開網址。
 
+雙擊即可離線打開的單檔（不需要 Node，也不需要伺服器）：
+
+```bash
+npm run build:single
+```
+
+完成後檔案在 `dist-single/中一中文課程.html`。用 Chrome 或 Edge 直接打開即可。進度存在這部電腦的 localStorage，朗讀使用瀏覽器自己的語音。
+
 ## 修改內容
 
 課文在 `src/data/chapters/`，每章一個 TypeScript 檔。溫習清單在 `src/data/review.ts`。
