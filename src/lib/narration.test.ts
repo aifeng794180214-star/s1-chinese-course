@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import manifest from '../../audio/manifest.json';
 import { clipUrl, markClipMissing, registerClips } from './audioClips';
-import { PREVIEW_TEXT, narratedTexts } from './narration';
+import { narrationSources, PREVIEW_TEXT, narratedTexts } from './narration';
+import { splitSentences } from './speech';
+
+const OPENERS = ['「', '『', '（', '“'] as const;
+const CLOSERS = ['」', '』', '）', '”'] as const;
+const LEADING = '。！？；，、：」』）”…';
+
+function quotesBalanced(text: string): boolean {
+  return OPENERS.every((opener, index) => {
+    const closer = CLOSERS[index];
+    return text.split(opener).length === text.split(closer).length;
+  });
+}
 
 describe('narration manifest', () => {
   it('covers every sentence the site reads aloud', () => {
@@ -26,6 +38,21 @@ describe('narration manifest', () => {
     }
     expect(ids.size).toBe(manifest.items.length);
     expect(texts.size).toBe(manifest.items.length);
+  });
+
+  it('does not start an utterance with punctuation, and keeps quotes balanced when the source is', () => {
+    const pieces = narratedTexts();
+    const badStart = pieces.filter((text) => LEADING.includes(text[0]));
+    expect(badStart).toEqual([]);
+    for (const source of narrationSources()) {
+      if (!quotesBalanced(source)) continue;
+      for (const part of splitSentences(source)) {
+        expect(LEADING.includes(part[0]), part).toBe(false);
+        expect(quotesBalanced(part), part).toBe(true);
+      }
+    }
+    const quoted = pieces.find((text) => text.includes('他買了三樣水果'));
+    expect(quoted?.endsWith('」')).toBe(true);
   });
 
   it('resolves a clip url only for registered sentences', () => {

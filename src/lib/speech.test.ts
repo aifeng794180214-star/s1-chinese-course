@@ -40,11 +40,32 @@ describe('pickSpeakingVoice', () => {
   });
 });
 
+const LEADING = '。！？；，、：」』）”…';
+
 describe('splitSentences', () => {
   it('keeps punctuation and merges very short pieces', () => {
     const parts = splitSentences('你好。這是第二句！第三句呢？');
     expect(parts.join('')).toContain('你好');
     expect(parts.length).toBeGreaterThan(1);
     expect(parts.every((part) => part.length > 0)).toBe(true);
+  });
+
+  it('keeps a closing quote with the sentence that ends before it', () => {
+    const parts = splitSentences('冒號用來提起下文，例如「他買了三樣水果：蘋果、橙和梨。」直接引用別人的話。');
+    expect(parts[0]).toBe('冒號用來提起下文，例如「他買了三樣水果：蘋果、橙和梨。」');
+    expect(parts[1]).toBe('直接引用別人的話。');
+    expect(parts.every((part) => !LEADING.includes(part[0]))).toBe(true);
+  });
+
+  it('treats ！？； the same way and never starts a piece with punctuation', () => {
+    expect(splitSentences('「這真是太好了！」他說。')).toEqual(['「這真是太好了！」', '他說。']);
+    expect(splitSentences('（這樣說可以嗎？）下一句。')).toEqual(['（這樣說可以嗎？）', '下一句。']);
+    const marked = splitSentences('請特別注意這一點；『還有一句。』然後完成。');
+    expect(marked[0]).toBe('請特別注意這一點；');
+    expect(marked.some((part) => part.includes('『還有一句。』'))).toBe(true);
+    expect(marked.every((part) => !LEADING.includes(part[0]))).toBe(true);
+    const doubled = splitSentences('解釋用現代漢語，盡量寫成短語或一句話。。位置不同，作用不同。');
+    expect(doubled.map((part) => part[0])).not.toContain('。');
+    expect(doubled.some((part) => part.startsWith('位置不同，作用不同。'))).toBe(true);
   });
 });

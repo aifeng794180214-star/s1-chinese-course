@@ -23,19 +23,25 @@ function addSpoken(target: Set<string>, text: string) {
   }
 }
 
+/** Every string the site passes to the sentence splitter, before dedupe. */
+export function narrationSources(): string[] {
+  const sources = [PREVIEW_TEXT];
+  for (const chapter of chapters) {
+    for (const section of chapter.sections) {
+      sources.push(lessonText(section));
+      for (const step of stepsFor(section)) sources.push(step.spoken);
+    }
+    for (const question of chapter.quiz) {
+      sources.push(questionNarration(question));
+      sources.push(question.explanation);
+    }
+  }
+  return sources;
+}
+
 /** Every sentence the website may read aloud, deduped by exact text. */
 export function narratedTexts(): string[] {
   const texts = new Set<string>();
-  addSpoken(texts, PREVIEW_TEXT);
-  for (const chapter of chapters) {
-    for (const section of chapter.sections) {
-      addSpoken(texts, lessonText(section));
-      for (const step of stepsFor(section)) addSpoken(texts, step.spoken);
-    }
-    for (const question of chapter.quiz) {
-      addSpoken(texts, questionNarration(question));
-      addSpoken(texts, question.explanation);
-    }
-  }
+  for (const source of narrationSources()) addSpoken(texts, source);
   return [...texts];
 }

@@ -99,18 +99,91 @@ export function voiceLabel(voice: VoicePick | undefined): string {
   return `中文語音：${voice.name}`;
 }
 
-export function splitSentences(text: string): string[] {
-  const pieces = text
-    .split(/(?<=[。！？；\n])/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-  const merged: string[] = [];
-  for (const piece of pieces) {
-    const previous = merged[merged.length - 1];
-    if (previous && previous.length < 8) merged[merged.length - 1] = `${previous}${piece}`;
-    else merged.push(piece);
+const SENTENCE_END = new Set(['。', '！', '？', '；', '\n']);
+const OPEN_TO_CLOSE: Record<string, string> = { '「': '」', '『': '』', '（': '）', '“': '”' };
+const CLOSE_TO_OPEN: Record<string, string> = { '」': '「', '』': '『', '）': '（', '”': '“' };
+/** Punctuation that must not begin an utterance. Opening quotes are allowed. */
+const LEADING_PUNCT = new Set(['。', '！', '？', '；', '，', '、', '：', '」', '』', '）', '”', '…']);
+
+function isCloser(char: string): boolean {
+  return Object.prototype.hasOwnProperty.call(CLOSE_TO_OPEN, char);
+}
+
+function endsWithSentenceEnd(text: string): boolean {
+  for (let i = text.length - 1; i >= 0; i -= 1) {
+    const char = text[i];
+    if (isCloser(char) || char.trim() === '') continue;
+    return SENTENCE_END.has(char);
   }
-  return merged.length > 0 ? merged : [text.trim()].filter(Boolean);
+  return false;
+}
+
+function enderBeforeCloser(source: string, closerIndex: number): boolean {
+  let index = closerIndex - 1;
+  while (index >= 0 && isCloser(source[index])) index -= 1;
+  return index >= 0 && SENTENCE_END.has(source[index]);
+}
+
+/** Split into sentences. Closing quotes stay with the sentence they close, and a piece never starts with punctuation. */
+export function splitSentences(text: string): string[] {
+  const source = text.replace(/\r\n/g, '\n').trim();
+  if (!source) return [];
+  const raw: string[] = [];
+  const stack: string[] = [];
+  let start = 0;
+  const emit = (end: number) => {
+    const piece = source.slice(start, end).trim();
+    if (piece) raw.push(piece);
+    start = end;
+  };
+  for (let i = 0; i < source.length; i += 1) {
+    const char = source[i];
+    if (OPEN_TO_CLOSE[char]) {
+      stack.push(char);
+      continue;
+    }
+    if (isCloser(char) && stack[stack.length - 1] === CLOSE_TO_OPEN[char]) {
+      stack.pop();
+      if (stack.length === 0 && enderBeforeCloser(source, i)) {
+        let end = i + 1;
+        while (end < source.length && isCloser(source[end])) end += 1;
+        emit(end);
+        i = end - 1;
+      }
+      continue;
+    }
+    if (stack.length === 0 && SENTENCE_END.has(char)) {
+      let end = i + 1;
+      while (end < source.length && isCloser(source[end])) end += 1;
+      emit(end);
+      i = end - 1;
+    }
+  }
+  emit(source.length);
+
+  const merged: string[] = [];
+  for (let piece of raw) {
+    const previous = merged[merged.length - 1];
+    if (previous && previous.length < 8) {
+      piece = `${previous}${piece}`;
+      merged.pop();
+    }
+    while (piece && LEADING_PUNCT.has(piece[0])) {
+      const punct = piece[0];
+      const rest = piece.slice(1).trimStart();
+      if (merged.length === 0) {
+        piece = rest;
+        continue;
+      }
+      const target = merged[merged.length - 1];
+      if (!(SENTENCE_END.has(punct) && endsWithSentenceEnd(target))) {
+        merged[merged.length - 1] = `${target}${punct}`;
+      }
+      piece = rest;
+    }
+    if (piece) merged.push(piece);
+  }
+  return merged.length > 0 ? merged : [source];
 }
 
 export function loadVoiceChoice(): string {
