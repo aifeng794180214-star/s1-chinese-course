@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitSentences, voiceRank } from './speech';
+import { fallbackTier, pickSpeakingVoice, splitSentences, voiceRank } from './speech';
 
 describe('voiceRank', () => {
   it('prefers Microsoft natural Cantonese, then other natural Chinese, then Google, then the rest', () => {
@@ -19,6 +19,24 @@ describe('voiceRank', () => {
     expect(googleTw).toBeLessThan(tw);
     expect(tw).toBeLessThan(cn);
     expect(voiceRank('en-US', 'Samantha')).toBeGreaterThan(cn);
+  });
+});
+
+describe('pickSpeakingVoice', () => {
+  const voices = [
+    { lang: 'en-US', name: 'Samantha', voiceURI: 'en' },
+    { lang: 'zh-CN', name: 'Xiaoxiao', voiceURI: 'cn' },
+    { lang: 'yue-HK', name: 'Yue', voiceURI: 'yue' },
+    { lang: 'zh-HK', name: 'Microsoft HiuMaan Online (Natural)', voiceURI: 'hk' },
+    { lang: 'zh-TW', name: 'HsiaoChen', voiceURI: 'tw' },
+  ];
+
+  it('falls back from Cantonese to any voice', () => {
+    expect(pickSpeakingVoice(voices)?.voiceURI).toBe('hk');
+    expect(pickSpeakingVoice(voices.filter((voice) => voice.voiceURI !== 'hk'))?.voiceURI).toBe('yue');
+    expect(pickSpeakingVoice(voices.filter((voice) => !['hk', 'yue'].includes(voice.voiceURI!)))?.voiceURI).toBe('tw');
+    expect(pickSpeakingVoice([{ lang: 'en-GB', name: 'Libby', voiceURI: 'en2' }])?.voiceURI).toBe('en2');
+    expect(fallbackTier('zh-CN', 'Xiaoxiao')).toBeLessThan(fallbackTier('en-US', 'Samantha'));
   });
 });
 

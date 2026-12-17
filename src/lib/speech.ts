@@ -57,6 +57,29 @@ export function sortVoices<T extends VoicePick>(voices: T[]): T[] {
     .sort((a, b) => voiceRank(a.lang, a.name) - voiceRank(b.lang, b.name) || a.name.localeCompare(b.name));
 }
 
+/** zh-HK, then yue, zh-TW, zh-CN, any Chinese, then any voice at all. */
+export function fallbackTier(lang: string, name: string): number {
+  const text = `${lang} ${name}`.toLowerCase();
+  if (text.includes('zh-hk')) return 0;
+  if (text.includes('yue') || text.includes('cantonese') || text.includes('廣東') || text.includes('粤')) return 1;
+  if (text.includes('zh-tw') || text.includes('zh-hant') || text.includes('cmn-hant')) return 2;
+  if (text.includes('zh-cn') || text.includes('zh-hans') || text.includes('cmn-hans')) return 3;
+  if (text.startsWith('zh') || text.includes('chinese') || text.includes('中文')) return 4;
+  return 5;
+}
+
+export function pickSpeakingVoice<T extends VoicePick>(voices: T[], choice = 'auto'): T | undefined {
+  if (choice && choice !== 'auto') {
+    const chosen = voices.find((voice) => voice.voiceURI === choice || voice.name === choice);
+    if (chosen) return chosen;
+  }
+  return [...voices].sort((a, b) => {
+    const tier = fallbackTier(a.lang, a.name) - fallbackTier(b.lang, b.name);
+    if (tier !== 0) return tier;
+    return voiceRank(a.lang, a.name) - voiceRank(b.lang, b.name) || a.name.localeCompare(b.name);
+  })[0];
+}
+
 export function pickChineseVoice<T extends VoicePick>(voices: T[], choice = 'auto'): T | undefined {
   const ranked = sortVoices(voices);
   if (choice && choice !== 'auto') {
@@ -65,6 +88,8 @@ export function pickChineseVoice<T extends VoicePick>(voices: T[], choice = 'aut
   }
   return ranked[0];
 }
+
+export const NO_VOICE_HELP = '這部電腦沒有可用的中文語音。請打開 Windows「設定 > 時間與語言 > 語音」，加入粵語或中文語音，然後用 Microsoft Edge 打開這個檔案。Edge 的 Natural 語音最自然。';
 
 export function voiceLabel(voice: VoicePick | undefined): string {
   if (!voice) return '未找到中文語音，將嘗試以 zh-HK 朗讀';

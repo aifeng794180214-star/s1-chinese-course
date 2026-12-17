@@ -1,11 +1,12 @@
 import { Link, useParams } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { findSection, lessonText, sectionNeighbors } from '../lib/course';
 import { useProgress } from '../progress-context';
 import { ReadAloud } from '../components/ReadAloud';
 import { QuestionCard } from '../components/QuestionCard';
 import { FormatSheet } from '../components/FormatSheet';
-import { PlayMode } from '../components/PlayMode';
+import { Mascot } from '../components/Mascot';
+import { PlayLauncher } from '../components/PlayMode';
 
 export function LessonPage() {
   const { chapterId = '', sectionId = '' } = useParams();
@@ -29,19 +30,17 @@ export function LessonPage() {
   const neighbors = sectionNeighbors(chapter.id, section.id);
   const key = `${chapter.id}/${section.id}`;
   const done = Boolean(state.completed[key]);
-  const [playing, setPlaying] = useState(false);
 
   return (
     <article>
       <p className="crumb">
         <Link to="/">目錄</Link> / 第{chapter.num}章 {chapter.title}
       </p>
-      <h1><span className="lesson-emoji" aria-hidden="true">{['🔤', '✨', '📖', '🎨', '💛', '🔍', '🏮', '✉️', '✏️', '🧠'][chapter.num - 1]}</span>{section.title}</h1>
+      <h1 className="lesson-title"><Mascot chapter={chapter.num} />{section.title}</h1>
       <div className="speech-bar">
-        <button type="button" className="btn btn-primary" onClick={() => setPlaying(true)}>播放模式</button>
+        <PlayLauncher section={section} />
         <ReadAloud text={lessonText(section)} />
       </div>
-      {playing && <PlayMode section={section} onClose={() => setPlaying(false)} />}
 
       <section className="panel explain">
         <p className="kicker">講解</p>

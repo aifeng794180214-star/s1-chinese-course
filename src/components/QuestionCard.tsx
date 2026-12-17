@@ -6,6 +6,7 @@ interface Props {
   question: Question;
   index: number;
   onResult?: (correct: boolean) => void;
+  large?: boolean;
 }
 
 function derange(items: string[], seed: string): string[] {
@@ -29,7 +30,7 @@ function shuffle<T>(items: T[], seed: string): T[] {
   return copy;
 }
 
-export function QuestionCard({ question, index, onResult }: Props) {
+export function QuestionCard({ question, index, onResult, large = false }: Props) {
   const [picked, setPicked] = useState<number | null>(null);
   const [text, setText] = useState('');
   const initialOrder = useMemo(() => derange(question.order ?? [], question.id), [question.id, question.order]);
@@ -81,7 +82,7 @@ export function QuestionCard({ question, index, onResult }: Props) {
   const options = question.type === 'tf' ? (question.options ?? ['對', '錯']) : question.options;
 
   return (
-    <article className="q-card">
+    <article className={large ? 'q-card q-card-large' : 'q-card'} data-testid={large ? 'quiz-card' : undefined}>
       <p className="kicker">{typeLabel[question.type]} {index + 1}</p>
       {question.passage && <div className="passage">{question.passage}</div>}
       <p><strong>{question.prompt}</strong></p>
