@@ -1,6 +1,6 @@
 export type Align = 'left' | 'indent' | 'right' | 'center';
 
-export type QuestionType = 'mc' | 'fill' | 'identify' | 'fix' | 'order';
+export type QuestionType = 'mc' | 'fill' | 'identify' | 'fix' | 'order' | 'tf';
 
 export interface FormatBlock {
   role: string;

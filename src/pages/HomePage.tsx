@@ -13,6 +13,7 @@ export function HomePage() {
     : `/lesson/${chapters[0].id}/${chapters[0].sections[0].id}`;
   const answered = Object.keys(state.practice).length;
   const quizDone = Object.keys(state.quizzes).length;
+  const icons = ['🔤', '✨', '📖', '🎨', '💛', '🔍', '🏮', '✉️', '✏️', '🧠'];
 
   return (
     <>
@@ -47,7 +48,7 @@ export function HomePage() {
           return (
             <article className="chapter-card" key={chapter.id}>
               <div className="chapter-head">
-                <h2><span className="num">{chapter.num}</span>{chapter.title}</h2>
+                <h2><span className="num" aria-hidden="true">{icons[chapter.num - 1]}</span><span className="num">{chapter.num}</span>{chapter.title}</h2>
                 <span className="pill">{chapterDone}/{chapter.sections.length}</span>
               </div>
               <p className="note">{chapter.blurb}</p>

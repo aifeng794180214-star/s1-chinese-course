@@ -1,5 +1,6 @@
 import { HashRouter, Route, Routes } from 'react-router-dom';
 import { ProgressProvider } from './progress-context';
+import { SpeechProvider } from './speech-context';
 import { Shell } from './components/Shell';
 import { HomePage } from './pages/HomePage';
 import { LessonPage } from './pages/LessonPage';
@@ -9,6 +10,7 @@ import { ReviewPage } from './pages/ReviewPage';
 export function App() {
   return (
     <ProgressProvider>
+      <SpeechProvider>
       <HashRouter>
         <Shell>
           <Routes>
@@ -19,6 +21,7 @@ export function App() {
           </Routes>
         </Shell>
       </HashRouter>
+      </SpeechProvider>
     </ProgressProvider>
   );
 }

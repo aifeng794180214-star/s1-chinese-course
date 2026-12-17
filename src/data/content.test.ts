@@ -65,9 +65,11 @@ describe('course content', () => {
     }
   });
 
-  it('gives every section an explanation, examples, mistakes and at least three questions', () => {
+  it('gives every section an explanation, examples, mistakes and at least ten questions', () => {
     const ids = new Set<string>();
+    const prompts = new Set<string>();
     let questions = 0;
+    let minPractice = Number.POSITIVE_INFINITY;
     for (const chapter of chapters) {
       expect(chapter.quiz.length).toBeGreaterThanOrEqual(5);
       for (const question of chapter.quiz) {
@@ -80,16 +82,23 @@ describe('course content', () => {
         expect(section.explanation.length).toBeGreaterThanOrEqual(3);
         expect(section.examples.length).toBeGreaterThanOrEqual(2);
         expect(section.mistakes.length).toBeGreaterThanOrEqual(2);
-        expect(section.practice.length).toBeGreaterThanOrEqual(3);
+        expect(section.practice.length).toBeGreaterThanOrEqual(10);
+        minPractice = Math.min(minPractice, section.practice.length);
+        const seenHere = new Set<string>();
         for (const question of section.practice) {
           expect(ids.has(question.id)).toBe(false);
+          expect(seenHere.has(question.prompt)).toBe(false);
+          seenHere.add(question.prompt);
+          prompts.add(question.prompt);
           ids.add(question.id);
           assertQuestion(question);
           questions += 1;
         }
       }
     }
-    expect(questions).toBeGreaterThan(250);
+    expect(minPractice).toBeGreaterThanOrEqual(10);
+    expect(questions).toBeGreaterThanOrEqual(880);
+    expect(prompts.size).toBeGreaterThan(800);
   });
 
   it('shows a visual format for each practical-writing type that has a layout', () => {

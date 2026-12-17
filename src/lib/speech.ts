@@ -1,23 +1,101 @@
-export function voiceRank(lang: string, name: string): number {
+export const VOICE_KEY = 's1-chinese-course-voice-v1';
+
+export interface VoicePick {
+  lang: string;
+  name: string;
+  voiceURI?: string;
+}
+
+const NAMED_HK = /hiugaai|hiu[\s-]*gaai|曉佳|hiumaan|hiu[\s-]*maan|曉曼|wanlung|wan[\s-]*lung|雲龍/;
+
+export function isChineseVoice(lang: string, name: string): boolean {
+  return languageGroup(lang, name) < 3;
+}
+
+function languageGroup(lang: string, name: string): number {
   const text = `${lang} ${name}`.toLowerCase();
-  if (text.includes('zh-hk') || text.includes('yue') || text.includes('cantonese') || text.includes('廣東') || text.includes('粤')) {
+  if (text.includes('zh-hk') || text.includes('yue') || text.includes('cantonese') || text.includes('廣東') || text.includes('粤') || NAMED_HK.test(text)) {
     return 0;
   }
   if (text.includes('zh-tw') || text.includes('zh-hant') || text.includes('cmn-hant')) return 1;
   if (text.startsWith('zh') || text.includes('chinese') || text.includes('中文')) return 2;
-  return 9;
+  return 3;
 }
 
-export function pickChineseVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+function isNatural(name: string): boolean {
+  const text = name.toLowerCase();
+  return text.includes('natural') || text.includes('neural') || text.includes('自然');
+}
+
+function isMicrosoft(name: string): boolean {
+  const text = name.toLowerCase();
+  return text.includes('microsoft') || NAMED_HK.test(text);
+}
+
+function isGoogle(name: string): boolean {
+  return name.toLowerCase().includes('google');
+}
+
+/** Lower is better. 100 means the voice is not Chinese. */
+export function voiceRank(lang: string, name: string): number {
+  const group = languageGroup(lang, name);
+  if (group === 3) return 100;
+  const text = `${lang} ${name}`.toLowerCase();
+  if (isNatural(name) && isMicrosoft(name) && group === 0 && NAMED_HK.test(text)) return 0;
+  if (isNatural(name) && isMicrosoft(name) && group === 0) return 1;
+  if (isNatural(name) && isMicrosoft(name) && group === 1) return 2;
+  if (isNatural(name) && isMicrosoft(name) && group === 2) return 3;
+  if (isGoogle(name) && group === 0) return 4;
+  if (isGoogle(name) && group === 1) return 5;
+  if (isGoogle(name) && group === 2) return 6;
+  return 7 + group;
+}
+
+export function sortVoices<T extends VoicePick>(voices: T[]): T[] {
   return [...voices]
-    .filter((voice) => voiceRank(voice.lang, voice.name) < 9)
-    .sort((a, b) => voiceRank(a.lang, a.name) - voiceRank(b.lang, b.name))[0];
+    .filter((voice) => voiceRank(voice.lang, voice.name) < 100)
+    .sort((a, b) => voiceRank(a.lang, a.name) - voiceRank(b.lang, b.name) || a.name.localeCompare(b.name));
 }
 
-export function voiceLabel(voice: SpeechSynthesisVoice | undefined): string {
+export function pickChineseVoice<T extends VoicePick>(voices: T[], choice = 'auto'): T | undefined {
+  const ranked = sortVoices(voices);
+  if (choice && choice !== 'auto') {
+    const chosen = ranked.find((voice) => voice.voiceURI === choice || voice.name === choice);
+    if (chosen) return chosen;
+  }
+  return ranked[0];
+}
+
+export function voiceLabel(voice: VoicePick | undefined): string {
   if (!voice) return '未找到中文語音，將嘗試以 zh-HK 朗讀';
   const rank = voiceRank(voice.lang, voice.name);
-  if (rank === 0) return `粵語語音：${voice.name}`;
-  if (rank === 1) return `繁體中文語音：${voice.name}`;
+  if (rank <= 1) return `粵語語音：${voice.name}`;
+  if (rank === 2 || rank === 5 || rank === 8) return `繁體中文語音：${voice.name}`;
   return `中文語音：${voice.name}`;
+}
+
+export function splitSentences(text: string): string[] {
+  const pieces = text
+    .split(/(?<=[。！？；\n])/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const merged: string[] = [];
+  for (const piece of pieces) {
+    const previous = merged[merged.length - 1];
+    if (previous && previous.length < 8) merged[merged.length - 1] = `${previous}${piece}`;
+    else merged.push(piece);
+  }
+  return merged.length > 0 ? merged : [text.trim()].filter(Boolean);
+}
+
+export function loadVoiceChoice(): string {
+  try {
+    return localStorage.getItem(VOICE_KEY) || 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+export function saveVoiceChoice(choice: string): void {
+  localStorage.setItem(VOICE_KEY, choice);
 }

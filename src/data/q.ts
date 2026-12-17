@@ -43,6 +43,16 @@ export function fill(
   return { id, type: 'fill', prompt, accept, explanation, ...extra };
 }
 
+export function tf(
+  id: string,
+  prompt: string,
+  correct: boolean,
+  explanation: string,
+  extra?: Partial<Question>,
+): Question {
+  return { id, type: 'tf', prompt, options: ['對', '錯'], answerIndex: correct ? 0 : 1, explanation, ...extra };
+}
+
 export function orderQ(
   id: string,
   prompt: string,

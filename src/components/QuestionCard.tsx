@@ -76,7 +76,9 @@ export function QuestionCard({ question, index, onResult }: Props) {
     identify: '辨識題',
     fix: '改錯題',
     order: '排序題',
+    tf: '判斷題',
   };
+  const options = question.type === 'tf' ? (question.options ?? ['對', '錯']) : question.options;
 
   return (
     <article className="q-card">
@@ -84,9 +86,9 @@ export function QuestionCard({ question, index, onResult }: Props) {
       {question.passage && <div className="passage">{question.passage}</div>}
       <p><strong>{question.prompt}</strong></p>
 
-      {(question.type === 'mc' || question.type === 'identify' || question.type === 'fix') && (
+      {(question.type === 'mc' || question.type === 'identify' || question.type === 'fix' || question.type === 'tf') && (
         <div className="choices" role="group" aria-label={question.prompt}>
-          {question.options?.map((option, optionIndex) => {
+          {options?.map((option, optionIndex) => {
             const show = checked && (optionIndex === question.answerIndex || optionIndex === picked);
             const cls = !show ? '' : optionIndex === question.answerIndex ? 'good' : 'bad';
             return (
@@ -143,7 +145,8 @@ export function QuestionCard({ question, index, onResult }: Props) {
       )}
 
       {result && (
-        <div className={`feedback ${result.correct ? 'good' : 'bad'}`} role="status">
+        <div className={`feedback ${result.correct ? 'good burst-card' : 'bad shake'}`} role="status">
+          {result.correct && <span className="burst" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span>}
           <strong>{result.correct ? '答對了！' : '未答對。'}</strong>
           {!result.correct && <p>參考答案：{result.expected}</p>}
           <p>{question.explanation}</p>
