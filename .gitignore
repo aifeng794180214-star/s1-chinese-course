@@ -1,0 +1,16 @@
+node_modules
+dist
+dist-single
+.DS_Store
+*.local
+.vite
+playwright-report
+test-results
+e2e-screenshots
+public/audio/*.mp3
+audio/gen-audio-failures.log
+__pycache__/
+*.pyc
+export/
+fonts/*.otf
+fonts/*.ttf
