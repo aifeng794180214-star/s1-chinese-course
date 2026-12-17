@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { Question } from '../types';
 import { gradeQuestion } from '../lib/grade';
+import { questionNarration } from '../lib/narration';
+import { useSpeech } from '../speech-context';
 
 interface Props {
   question: Question;
@@ -31,6 +33,7 @@ function shuffle<T>(items: T[], seed: string): T[] {
 }
 
 export function QuestionCard({ question, index, onResult, large = false }: Props) {
+  const { speak } = useSpeech();
   const [picked, setPicked] = useState<number | null>(null);
   const [text, setText] = useState('');
   const initialOrder = useMemo(() => derange(question.order ?? [], question.id), [question.id, question.order]);
@@ -86,6 +89,16 @@ export function QuestionCard({ question, index, onResult, large = false }: Props
       <p className="kicker">{typeLabel[question.type]} {index + 1}</p>
       {question.passage && <div className="passage">{question.passage}</div>}
       <p><strong>{question.prompt}</strong></p>
+      {large && (
+        <button
+          type="button"
+          className="btn"
+          data-testid="quiz-read"
+          onClick={() => speak(result ? question.explanation : questionNarration(question))}
+        >
+          {result ? '朗讀解釋' : '朗讀題目'}
+        </button>
+      )}
 
       {(question.type === 'mc' || question.type === 'identify' || question.type === 'fix' || question.type === 'tf') && (
         <div className="choices" role="group" aria-label={question.prompt}>

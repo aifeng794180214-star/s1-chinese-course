@@ -9,6 +9,8 @@ import {
   voiceLabel,
   fallbackTier,
 } from './lib/speech';
+import { PREVIEW_TEXT } from './lib/narration';
+import { clipUrl, markClipMissing } from './lib/audioClips';
 
 type Phase = 'idle' | 'playing' | 'paused';
 
@@ -20,7 +22,10 @@ interface SpeechApi {
   note: string;
   message: string;
   canSpeak: boolean;
+  engine: 'audio' | 'speech' | 'none';
   speak: (text: string, onDone?: () => void, onFail?: () => void) => void;
+  preload: (text: string) => void;
+  hasClip: (text: string) => boolean;
   preview: () => void;
   pause: () => void;
   resume: () => void;
@@ -28,7 +33,9 @@ interface SpeechApi {
 }
 
 const SpeechContext = createContext<SpeechApi | null>(null);
-const PREVIEW = '你好，我是你的中文朗讀。一起讀課文吧。';
+const PREVIEW = PREVIEW_TEXT;
+
+type ClipAudio = HTMLAudioElement & { abortPlayback?: () => void };
 
 function waitForVoices(timeoutMs: number): Promise<SpeechSynthesisVoice[]> {
   const synth = window.speechSynthesis;
@@ -58,6 +65,7 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [note, setNote] = useState('正在尋找語音');
   const [message, setMessage] = useState('');
+  const [engine, setEngine] = useState<'audio' | 'speech' | 'none'>('none');
   const generation = useRef(0);
   const partsRef = useRef<string[]>([]);
   const indexRef = useRef(0);
@@ -66,6 +74,38 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
   const failRef = useRef<(() => void) | null>(null);
   const kept = useRef<SpeechSynthesisUtterance[]>([]);
   const choiceRef = useRef('auto');
+  const audioRef = useRef<ClipAudio | null>(null);
+
+  const stopAudio = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const abort = audio.abortPlayback;
+    audio.onended = null;
+    audio.onerror = null;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+    audioRef.current = null;
+    abort?.();
+  };
+
+  const playClip = (url: string, gen: number) => new Promise<'ended' | 'error' | 'abort'>((resolve) => {
+    const audio = new Audio(url) as ClipAudio;
+    audio.preload = 'auto';
+    audioRef.current = audio;
+    let settled = false;
+    const settle = (status: 'ended' | 'error' | 'abort') => {
+      if (settled) return;
+      settled = true;
+      audio.abortPlayback = undefined;
+      if (audioRef.current === audio) audioRef.current = null;
+      resolve(status);
+    };
+    audio.abortPlayback = () => settle('abort');
+    audio.onended = () => settle(gen === generation.current ? 'ended' : 'abort');
+    audio.onerror = () => settle('error');
+    audio.play().catch(() => settle('error'));
+  });
 
   const describe = useCallback((list: SpeechSynthesisVoice[], selected: string) => {
     if (!window.speechSynthesis) {
@@ -120,6 +160,7 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (phase !== 'playing') return;
     const timer = window.setInterval(() => {
+      if (audioRef.current) return;
       const synth = window.speechSynthesis;
       if (!synth || pausedRef.current || !synth.speaking) return;
       synth.pause();
@@ -206,6 +247,7 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
   }, [fail, finish]);
 
   const speak = useCallback((text: string, onDone?: () => void, onFail?: () => void) => {
+    stopAudio();
     const synth = window.speechSynthesis;
     generation.current += 1;
     const gen = generation.current;
@@ -213,31 +255,66 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
     doneRef.current = onDone ?? null;
     failRef.current = onFail ?? null;
     partsRef.current = splitSentences(text);
-    if (!synth) {
-      fail(gen, '這部瀏覽器不支援朗讀。請改用 Microsoft Edge 或 Chrome。');
-      return;
-    }
-    const begin = (list: SpeechSynthesisVoice[]) => {
-      if (gen !== generation.current) return;
-      setVoices(list);
-      if (list.length === 0) {
-        setMessage(NO_VOICE_HELP);
+    const beginSpeech = (startAt: number) => {
+      if (!synth) {
+        fail(gen, '這部瀏覽器不支援朗讀。請改用 Microsoft Edge 或 Chrome。');
+        return;
       }
-      speakPart(0, gen);
+      setEngine('speech');
+      const voice = pickSpeakingVoice(synth.getVoices(), choiceRef.current);
+      setNote(voiceLabel(voice));
+      const ready = synth.getVoices();
+      const start = (list: SpeechSynthesisVoice[]) => {
+        if (gen !== generation.current) return;
+        setVoices(list);
+        if (list.length === 0) setMessage(NO_VOICE_HELP);
+        speakPart(startAt, gen);
+      };
+      if (ready.length > 0) start(ready);
+      else void waitForVoices(1200).then(start);
     };
-    const ready = synth.getVoices();
-    if (ready.length > 0) begin(ready);
-    else void waitForVoices(1200).then(begin);
-  }, [fail, speakPart]);
+    const run = async () => {
+      for (let i = 0; i < partsRef.current.length; i += 1) {
+        if (gen !== generation.current || pausedRef.current) return;
+        const part = partsRef.current[i];
+        const url = clipUrl(part);
+        if (!url) {
+          beginSpeech(i);
+          return;
+        }
+        indexRef.current = i;
+        setEngine('audio');
+        setNote('粵語錄音');
+        setPhase('playing');
+        const result = await playClip(url, gen);
+        if (gen !== generation.current) return;
+        if (result === 'ended') continue;
+        if (result === 'abort') return;
+        markClipMissing(part);
+        doneRef.current = null;
+        failRef.current?.();
+        beginSpeech(i);
+        return;
+      }
+      finish(gen);
+    };
+    void run();
+  }, [fail, finish, speakPart]);
 
   const pause = useCallback(() => {
     pausedRef.current = true;
-    window.speechSynthesis?.pause();
+    if (audioRef.current && !audioRef.current.paused) audioRef.current.pause();
+    else window.speechSynthesis?.pause();
     setPhase('paused');
   }, []);
 
   const resume = useCallback(() => {
     pausedRef.current = false;
+    if (audioRef.current) {
+      audioRef.current.play().catch(() => undefined);
+      setPhase('playing');
+      return;
+    }
     const synth = window.speechSynthesis;
     if (synth?.paused) {
       synth.resume();
@@ -252,8 +329,23 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
     pausedRef.current = false;
     doneRef.current = null;
     failRef.current = null;
+    stopAudio();
     window.speechSynthesis?.cancel();
+    setEngine('none');
     setPhase('idle');
+  }, []);
+
+  const preload = useCallback((text: string) => {
+    const part = splitSentences(text)[0];
+    const url = part ? clipUrl(part) : null;
+    if (!url) return;
+    const audio = new Audio(url);
+    audio.preload = 'auto';
+  }, []);
+
+  const hasClip = useCallback((text: string) => {
+    const part = splitSentences(text)[0];
+    return Boolean(part && clipUrl(part));
   }, []);
 
   const choose = useCallback((voiceURI: string) => {
@@ -275,12 +367,15 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
     note,
     message,
     canSpeak: typeof window !== 'undefined' && Boolean(window.speechSynthesis),
+    engine,
     speak,
+    preload,
+    hasClip,
     preview,
     pause,
     resume,
     stop,
-  }), [voices, choice, choose, phase, note, message, speak, preview, pause, resume, stop]);
+  }), [voices, choice, choose, phase, note, message, engine, speak, preload, hasClip, preview, pause, resume, stop]);
 
   return <SpeechContext.Provider value={api}>{children}</SpeechContext.Provider>;
 }

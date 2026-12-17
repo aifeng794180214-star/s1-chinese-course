@@ -9,7 +9,8 @@
     "build:single": "tsc --noEmit && vite build --mode single",
     "preview": "vite preview",
     "test": "vitest run",
-    "validate": "vitest run src/data/content.test.ts",
+    "manifest": "vite-node scripts/build-manifest.ts",
+    "validate": "vitest run src/data/content.test.ts src/lib/narration.test.ts",
     "e2e": "playwright test"
   },
   "dependencies": {

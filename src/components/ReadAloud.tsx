@@ -21,7 +21,7 @@ export function ReadAloud({ text }: Props) {
       {speech.phase !== 'idle' && (
         <button type="button" className="btn" onClick={speech.stop}>停止</button>
       )}
-      <span className="speech-note" data-testid="speech-note">{speech.note}</span>
+      <span className="speech-note" data-testid="speech-note" data-engine={speech.engine}>{speech.note}</span>
       {speech.message && <p className="speech-help" data-testid="speech-message">{speech.message}</p>}
     </div>
   );
