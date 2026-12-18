@@ -27,6 +27,7 @@ export function HomePage() {
         <p className="hero-stat">已完成 {done}/{total} 節</p>
         <div className="hero-actions">
           <Link className="btn btn-primary" to={continueTarget}>{done === 0 ? '由第一關開始' : '繼續學習'}</Link>
+          <Link className="btn" to="/vocab">生字卡</Link>
           <Link className="btn" to="/review">溫習清單</Link>
           <button type="button" className="btn" onClick={() => {
             if (window.confirm('要清除這部裝置上的學習進度嗎？')) reset();

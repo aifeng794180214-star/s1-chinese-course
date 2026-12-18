@@ -188,3 +188,29 @@ footer.site { padding: 24px; text-align: center; color: var(--muted); font-size:
   .level-panel { margin-left: 0; }
   .voice-panel { right: 8px; }
 }
+
+
+.vocab { padding: 24px 4px 48px; }
+.vocab-intro { color: var(--muted); max-width: 40em; margin: 0 0 20px; }
+.vocab-toolbar { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 20px; align-items: flex-end; }
+.vocab-field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); flex: 1 1 200px; max-width: 340px; }
+.vocab-field input, .vocab-field select { font: inherit; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); }
+.vocab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; perspective: 1000px; }
+.vocab-card { background: transparent; border: none; padding: 0; cursor: pointer; height: 240px; text-align: left; font-family: inherit; }
+.vocab-inner { position: relative; display: block; height: 100%; transform-style: preserve-3d; transition: transform .45s ease; }
+.vocab-card.flipped .vocab-inner { transform: rotateY(180deg); }
+.vocab-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); overflow: hidden; }
+.vocab-front { background: var(--card); align-items: center; justify-content: center; text-align: center; }
+.vocab-front .vocab-word { font-size: 30px; color: var(--ink); }
+.vocab-front .vocab-hint { font-size: 12px; color: var(--muted); }
+.vocab-back { background: var(--primary); color: #fff; transform: rotateY(180deg); align-items: flex-start; justify-content: center; }
+.vocab-back em { font-style: normal; font-size: 12px; opacity: .85; }
+.vocab-back span { font-size: 15px; line-height: 1.45; }
+.vocab-empty { color: var(--muted); padding: 24px 0; }
+.vocab-count { color: var(--muted); font-size: 13px; margin-top: 16px; }
+
+
+.vocab > h1 { font-size: 28px; margin: 12px 0 4px; color: var(--ink); }
+.vocab section h2 { font-size: 18px; margin: 24px 0 12px; color: var(--ink); border-left: 4px solid var(--primary); padding-left: 10px; }
+.vocab .back { display: inline-block; color: var(--primary); text-decoration: none; font-size: 14px; margin-bottom: 8px; }
+.vocab .back:hover { text-decoration: underline; }

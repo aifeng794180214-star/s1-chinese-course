@@ -22,6 +22,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </Link>
         <nav className="top-links">
           <VoiceSettings />
+          <Link className="pill" to="/vocab">生字卡</Link>
           <Link className="pill" to="/review">溫習清單</Link>
           <span className="pill">進度 <strong>{done}/{total}</strong></span>
         </nav>

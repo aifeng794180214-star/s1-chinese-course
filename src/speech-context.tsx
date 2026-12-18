@@ -10,7 +10,7 @@ import {
   fallbackTier,
 } from './lib/speech';
 import { PREVIEW_TEXT } from './lib/narration';
-import { clipUrl, markClipMissing } from './lib/audioClips';
+import { clipUrlFor, markClipMissing, markMandarinClipMissing, type NarrationLang } from './lib/audioClips';
 
 type Phase = 'idle' | 'playing' | 'paused';
 
@@ -23,6 +23,8 @@ interface SpeechApi {
   message: string;
   canSpeak: boolean;
   engine: 'audio' | 'speech' | 'none';
+  narrationLang: NarrationLang;
+  setNarrationLang: (lang: NarrationLang) => void;
   speak: (text: string, onDone?: () => void, onFail?: () => void) => void;
   preload: (text: string) => void;
   hasClip: (text: string) => boolean;
@@ -34,6 +36,23 @@ interface SpeechApi {
 
 const SpeechContext = createContext<SpeechApi | null>(null);
 const PREVIEW = PREVIEW_TEXT;
+const NARRATION_KEY = 's1-narration-lang';
+
+function loadNarrationLang(): NarrationLang {
+  try {
+    return window.localStorage.getItem(NARRATION_KEY) === 'cmn' ? 'cmn' : 'yue';
+  } catch {
+    return 'yue';
+  }
+}
+
+function saveNarrationLang(lang: NarrationLang): void {
+  try {
+    window.localStorage.setItem(NARRATION_KEY, lang);
+  } catch {
+    // localStorage 不可用時忽略。
+  }
+}
 
 type ClipAudio = HTMLAudioElement & { abortPlayback?: () => void };
 
@@ -66,6 +85,7 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
   const [note, setNote] = useState('正在尋找語音');
   const [message, setMessage] = useState('');
   const [engine, setEngine] = useState<'audio' | 'speech' | 'none'>('none');
+  const [narrationLang, setNarrationLangState] = useState<NarrationLang>('yue');
   const generation = useRef(0);
   const partsRef = useRef<string[]>([]);
   const indexRef = useRef(0);
@@ -75,6 +95,7 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
   const kept = useRef<SpeechSynthesisUtterance[]>([]);
   const choiceRef = useRef('auto');
   const audioRef = useRef<ClipAudio | null>(null);
+  const narrationLangRef = useRef<NarrationLang>('yue');
 
   const stopAudio = () => {
     const audio = audioRef.current;
@@ -138,6 +159,9 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const saved = loadVoiceChoice();
+    const savedLang = loadNarrationLang();
+    narrationLangRef.current = savedLang;
+    setNarrationLangState(savedLang);
     choiceRef.current = saved;
     setChoice(saved);
     const synth = window.speechSynthesis;
@@ -277,20 +301,20 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
       for (let i = 0; i < partsRef.current.length; i += 1) {
         if (gen !== generation.current || pausedRef.current) return;
         const part = partsRef.current[i];
-        const url = clipUrl(part);
+        const url = clipUrlFor(part, narrationLangRef.current);
         if (!url) {
           beginSpeech(i);
           return;
         }
         indexRef.current = i;
         setEngine('audio');
-        setNote('粵語錄音');
+        setNote(narrationLangRef.current === 'cmn' ? '普通話錄音' : '粵語錄音');
         setPhase('playing');
         const result = await playClip(url, gen);
         if (gen !== generation.current) return;
         if (result === 'ended') continue;
         if (result === 'abort') return;
-        markClipMissing(part);
+        narrationLangRef.current === 'cmn' ? markMandarinClipMissing(part) : markClipMissing(part);
         doneRef.current = null;
         failRef.current?.();
         beginSpeech(i);
@@ -337,7 +361,7 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
 
   const preload = useCallback((text: string) => {
     const part = splitSentences(text)[0];
-    const url = part ? clipUrl(part) : null;
+    const url = part ? clipUrlFor(part, narrationLangRef.current) : null;
     if (!url) return;
     const audio = new Audio(url);
     audio.preload = 'auto';
@@ -345,7 +369,7 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
 
   const hasClip = useCallback((text: string) => {
     const part = splitSentences(text)[0];
-    return Boolean(part && clipUrl(part));
+    return Boolean(part && clipUrlFor(part, narrationLangRef.current));
   }, []);
 
   const choose = useCallback((voiceURI: string) => {
@@ -354,6 +378,12 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
     setChoice(voiceURI);
     refresh(voiceURI);
   }, [refresh]);
+
+  const setNarrationLang = useCallback((lang: NarrationLang) => {
+    narrationLangRef.current = lang;
+    setNarrationLangState(lang);
+    saveNarrationLang(lang);
+  }, []);
 
   const preview = useCallback(() => {
     speak(PREVIEW);
@@ -368,6 +398,8 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
     message,
     canSpeak: typeof window !== 'undefined' && Boolean(window.speechSynthesis),
     engine,
+    narrationLang,
+    setNarrationLang,
     speak,
     preload,
     hasClip,
@@ -375,7 +407,7 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
     pause,
     resume,
     stop,
-  }), [voices, choice, choose, phase, note, message, engine, speak, preload, hasClip, preview, pause, resume, stop]);
+  }), [voices, choice, choose, phase, note, message, engine, narrationLang, setNarrationLang, speak, preload, hasClip, preview, pause, resume, stop]);
 
   return <SpeechContext.Provider value={api}>{children}</SpeechContext.Provider>;
 }

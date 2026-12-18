@@ -6,6 +6,7 @@ import { HomePage } from './pages/HomePage';
 import { LessonPage } from './pages/LessonPage';
 import { QuizPage } from './pages/QuizPage';
 import { ReviewPage } from './pages/ReviewPage';
+import { VocabPage } from './pages/VocabPage';
 
 export function App() {
   return (
@@ -18,6 +19,7 @@ export function App() {
             <Route path="/lesson/:chapterId/:sectionId" element={<LessonPage />} />
             <Route path="/quiz/:chapterId" element={<QuizPage />} />
             <Route path="/review" element={<ReviewPage />} />
+            <Route path="/vocab" element={<VocabPage />} />
           </Routes>
         </Shell>
       </HashRouter>
